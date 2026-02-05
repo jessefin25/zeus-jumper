@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Zeus Runner Deadly Spikes</title>
+
+    <style>
+      body {
+        margin: 0;
+        background: #111;
+        overflow: hidden;
+      }
+      canvas {
+        background: #222;
+        display: block;
+        margin: auto;
+      }
+
+      #pauseBtn {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        padding: 12px 18px;
+        font-size: 18px;
+        z-index: 10;
+      }
+
+      #jumpBtn {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        width: 90px;
+        height: 90px;
+        border-radius: 50%;
+        font-size: 22px;
+        background: gold;
+        border: none;
+        z-index: 10;
+      }
+    </style>
+  </head>
+
+  <body>
+    <button id="pauseBtn">Pause</button>
+    <button id="jumpBtn">⚡</button>
+    <canvas id="game"></canvas>
+
+    <script>
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      const pauseBtn = document.getElementById("pauseBtn");
+      const jumpBtn = document.getElementById("jumpBtn");
+
+      canvas.width = window.innerWidth;
+      canvas.height = 400;
+
+      let paused = false;
+      let gravity = 0.6;
+      let baseSpeed = 6;
+      let gameSpeed = 6;
+      let frame = 0;
+
+      const player = {
+        x: 120,
+        y: 300,
+        w: 40,
+        h: 60,
+        vy: 0,
+        onGround: true,
+      };
+
+      let spikes = [];
+      let portal = null;
+
+      function resetGame() {
+        spikes = [];
+        portal = null;
+        gameSpeed = baseSpeed;
+        player.y = 300;
+        player.vy = 0;
+        player.onGround = true;
+      }
+
+      pauseBtn.onclick = () => {
+        paused = !paused;
+        pauseBtn.textContent = paused ? "Resume" : "Pause";
+      };
+
+      function jump() {
+        if (player.onGround) {
+          player.vy = -14;
+          player.onGround = false;
+        }
+      }
+
+      jumpBtn.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        if (!paused) jump();
+      });
+
+      jumpBtn.addEventListener("mousedown", () => {
+        if (!paused) jump();
+      });
+
+      canvas.addEventListener("touchstart", () => {
+        if (!paused) jump();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.code === "Space") jump();
+        if (e.code === "KeyP") {
+          paused = !paused;
+          pauseBtn.textContent = paused ? "Resume" : "Pause";
+        }
+      });
+
+      function spawnSpike() {
+        spikes.push({ x: canvas.width, y: 330, w: 20, h: 20 });
+      }
+
+      function spawnPortal() {
+        const types = ["speed", "slow", "dash"];
+        const type = types[Math.floor(Math.random() * types.length)];
+        portal = {
+          x: canvas.width,
+          y: 310,
+          w: 25,
+          h: 25,
+          type: type,
+          used: false,
+        };
+      }
+
+      function checkCollision(a, b) {
+        return (
+          a.x < b.x + b.w &&
+          a.x + a.w > b.x &&
+          a.y < b.y + b.h &&
+          a.y + a.h > b.y
+        );
+      }
+
+      function update() {
+        if (paused) return;
+
+        frame++;
+
+        if (Math.random() < 0.02) spawnSpike();
+        if (!portal && Math.random() < 0.01) spawnPortal();
+
+        player.vy += gravity;
+        player.y += player.vy;
+
+        if (player.y >= 300) {
+          player.y = 300;
+          player.vy = 0;
+          player.onGround = true;
+        }
+
+        spikes.forEach((s) => (s.x -= gameSpeed));
+        spikes = spikes.filter((s) => s.x > -20);
+
+        // deadly spike collision
+        spikes.forEach((s) => {
+          if (checkCollision(player, s)) {
+            resetGame();
+          }
+        });
+
+        if (portal) {
+          portal.x -= gameSpeed;
+
+          if (!portal.used && checkCollision(player, portal)) {
+            portal.used = true;
+
+            if (portal.type === "speed") gameSpeed += 2;
+
+            if (portal.type === "slow") {
+              gameSpeed = 3;
+              setTimeout(() => (gameSpeed = baseSpeed), 2000);
+            }
+
+            if (portal.type === "dash") player.x += 120;
+          }
+
+          if (portal.x < -30) portal = null;
+        }
+      }
+
+      function drawZeus() {
+        const bounce = Math.sin(frame * 0.3) * 2;
+
+        ctx.fillStyle = "white";
+        ctx.fillRect(player.x, player.y + 20 + bounce, 30, 35);
+
+        ctx.fillStyle = "#f2c79b";
+        ctx.beginPath();
+        ctx.arc(player.x + 15, player.y + 12 + bounce, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.arc(player.x + 15, player.y + 20 + bounce, 10, 0, Math.PI);
+        ctx.fill();
+
+        ctx.fillStyle = "cyan";
+        ctx.fillRect(player.x + 10, player.y + 8 + bounce, 3, 3);
+        ctx.fillRect(player.x + 17, player.y + 8 + bounce, 3, 3);
+
+        ctx.strokeStyle = "yellow";
+        ctx.beginPath();
+        ctx.moveTo(player.x + 30, player.y + 30 + bounce);
+        ctx.lineTo(player.x + 35 + (frame % 6), player.y + 25 + bounce);
+        ctx.stroke();
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#555";
+        ctx.fillRect(0, 330, canvas.width, 70);
+
+        drawZeus();
+
+        ctx.fillStyle = "red";
+        spikes.forEach((s) => {
+          ctx.beginPath();
+          ctx.moveTo(s.x, s.y + 20);
+          ctx.lineTo(s.x + 10, s.y);
+          ctx.lineTo(s.x + 20, s.y + 20);
+          ctx.fill();
+        });
+
+        if (portal) {
+          ctx.fillStyle =
+            portal.type === "speed"
+              ? "cyan"
+              : portal.type === "slow"
+                ? "white"
+                : "orange";
+          ctx.fillRect(portal.x, portal.y, portal.w, portal.h);
+        }
+
+        if (paused) {
+          ctx.fillStyle = "white";
+          ctx.font = "40px Arial";
+          ctx.fillText("PAUSED", canvas.width / 2 - 80, 200);
+        }
+      }
+
+      function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      loop();
+    </script>
+  </body>
+</html>
